@@ -1,0 +1,28 @@
+{
+  "type": "record",
+  "name": "PolicyEvent",
+  "namespace": "pe.andes.seguros.policy",
+  "doc": "Estado completo de la póliza después de un movimiento.",
+  "fields": [
+    {"name": "event_id", "type": "string"},
+    {"name": "policy_id", "type": "string"},
+    {"name": "policy_version", "type": "int"},
+    {"name": "event_type", "type": {
+      "type": "enum",
+      "name": "EventType",
+      "symbols": ["POLICY_ISSUED", "POLICY_ENDORSED", "POLICY_CANCELLED", "POLICY_REINSTATED"]
+    }},
+    {"name": "event_time", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "policy_status", "type": {
+      "type": "enum",
+      "name": "PolicyStatus",
+      "symbols": ["ACTIVE", "CANCELLED"]
+    }},
+    {"name": "annual_premium_cents", "type": "long"},
+    {"name": "product_code", "type": {
+      "type": "enum",
+      "name": "ProductCode",
+      "symbols": ["AUTO_FULL", "AUTO_BASIC"]
+    }}
+  ]
+}
