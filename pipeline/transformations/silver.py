@@ -2,33 +2,45 @@ from pyspark import pipelines as dp
 from pyspark.sql import functions as F
 from pyspark.sql.avro.functions import from_avro
 
-# Mismo contenido que schemas/policy_event.avsc
-WRITER_SCHEMA = """
-{
-  "type": "record", "name": "PolicyEvent", "namespace": "pe.andes.seguros.policy",
-  "fields": [
-    {"name": "event_id", "type": "string"},
-    {"name": "policy_id", "type": "string"},
-    {"name": "policy_version", "type": "int"},
-    {"name": "event_type", "type": {"type": "enum", "name": "EventType",
-      "symbols": ["POLICY_ISSUED","POLICY_ENDORSED","POLICY_CANCELLED","POLICY_REINSTATED"]}},
-    {"name": "event_time", "type": {"type": "long", "logicalType": "timestamp-millis"}},
-    {"name": "policy_status", "type": {"type": "enum", "name": "PolicyStatus",
-      "symbols": ["ACTIVE","CANCELLED"]}},
-    {"name": "annual_premium_cents", "type": "long"},
-    {"name": "product_code", "type": {"type": "enum", "name": "ProductCode",
-      "symbols": ["AUTO_FULL","AUTO_BASIC"]}}
-  ]
+SCOPE = "kafka"
+SR_URL = dbutils.secrets.get(SCOPE, "schema_registry_url")
+SR_AUTH = dbutils.secrets.get(SCOPE, "schema_registry_auth")
+
+SR_OPTIONS = {
+    "confluent.schema.registry.basic.auth.credentials.source": "USER_INFO",
+    "confluent.schema.registry.basic.auth.user.info": SR_AUTH,
+    "mode": "PERMISSIVE",
 }
-"""
+
+@dp.view(name="policy_events_decoded")
+def policy_events_decoded():
+    return (
+        spark.readStream.table("bronze_policy_events")
+        .withColumn(
+            "p",
+            from_avro(
+                data=F.col("value"),
+                options=SR_OPTIONS,
+                subject="insurance.policy.events-value",
+                schemaRegistryAddress=SR_URL,
+            ),
+        )
+        .select("topic", "partition", "offset", "schema_id", "value", "p")
+    )
 
 @dp.view(name="policy_events_parsed")
 def policy_events_parsed():
+    return spark.readStream.table("policy_events_decoded").where("p IS NOT NULL").select("p.*")
+
+@dp.table(
+    name="policy_events_quarantine",
+    comment="Mensajes que no se pudieron deserializar con el esquema del registry.",
+)
+def policy_events_quarantine():
     return (
-        spark.readStream.table("bronze_policy_events")
-        # se descartan los 5 primeros bytes: magic byte + schema id
-        .withColumn("payload", from_avro(F.expr("substring(value, 6, length(value) - 5)"), WRITER_SCHEMA))
-        .select("payload.*")
+        spark.readStream.table("policy_events_decoded")
+        .where("p IS NULL")
+        .select("topic", "partition", "offset", "schema_id", "value")
     )
 
 dp.create_streaming_table(
@@ -40,6 +52,6 @@ dp.create_auto_cdc_flow(
     target="policy_current",
     source="policy_events_parsed",
     keys=["policy_id"],
-    sequence_by="policy_version",   # gana la versión más alta, no la última en llegar
+    sequence_by="policy_version",
     stored_as_scd_type=1,
 )

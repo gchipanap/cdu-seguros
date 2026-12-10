@@ -2,16 +2,23 @@ from pyspark import pipelines as dp
 from pyspark.sql import functions as F
 
 TOPIC = "insurance.policy.events"
+SCOPE = "kafka"
+
+def _secret(key):
+    return dbutils.secrets.get(SCOPE, key)
+
+def _ca_pem():
+    return _secret("ca_pem").replace("\r\n", "\n").strip() + "\n"
 
 @dp.table(
     name="bronze_policy_events",
-    comment="Mensajes Kafka crudos (value en binario Avro Confluent). Append-only.",
-    table_properties={"pipelines.reset.allowed": "false"},  # evita un full refresh accidental
+    comment="Mensajes Kafka crudos (value en binario Avro). Append-only.",
+    table_properties={"pipelines.reset.allowed": "false"},
 )
 def bronze_policy_events():
     return (
         spark.readStream.format("kafka")
-        .option("kafka.bootstrap.servers", spark.conf.get("kafka.bootstrap"))
+        .option("kafka.bootstrap.servers", _secret("bootstrap"))
         .option("subscribe", TOPIC)
         .option("startingOffsets", "earliest")
         .option("kafka.security.protocol", "SASL_SSL")
@@ -19,12 +26,10 @@ def bronze_policy_events():
         .option(
             "kafka.sasl.jaas.config",
             'kafkashaded.org.apache.kafka.common.security.scram.ScramLoginModule required '
-            f'username="{spark.conf.get("kafka.user")}" '
-            f'password="{spark.conf.get("kafka.password")}";',
+            f'username="{_secret("user")}" password="{_secret("password")}";',
         )
-        # CA de Aiven en formato PEM (contenido del archivo, no la ruta)
         .option("kafka.ssl.truststore.type", "PEM")
-        .option("kafka.ssl.truststore.certificates", spark.conf.get("kafka.ca_pem"))
+        .option("kafka.ssl.truststore.certificates", _ca_pem())
         .load()
         .select(
             "topic", "partition", "offset", "timestamp",

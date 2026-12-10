@@ -57,14 +57,14 @@ def main():
     args = parser.parse_args()
 
     sr_client = SchemaRegistryClient({
-        "url": os.environ["SCHEMA_REGISTRY_URL"],            # https://host:port
-        "basic.auth.user.info": os.environ["SCHEMA_REGISTRY_AUTH"],  # avnadmin:password
+        "url": os.environ["SCHEMA_REGISTRY_URL"],       
+        "basic.auth.user.info": os.environ["SCHEMA_REGISTRY_AUTH"],
     })
 
     with open(SCHEMA_PATH) as f:
         schema_str = f.read()
 
-    avro_serializer = AvroSerializer(sr_client, schema_str)  # to_dict no hace falta: ya enviamos dicts
+    avro_serializer = AvroSerializer(sr_client, schema_str)
 
     producer = SerializingProducer({
         "bootstrap.servers": os.environ["KAFKA_BOOTSTRAP"],
@@ -74,7 +74,7 @@ def main():
         "ssl.key.location": "certs/service.key",
         "key.serializer": StringSerializer("utf_8"),
         "value.serializer": avro_serializer,
-        "enable.idempotence": False,   # queremos poder reenviar a propósito
+        "enable.idempotence": False,
     })
 
     for event_id in BATCHES[args.batch]:
