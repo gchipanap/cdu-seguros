@@ -1,0 +1,11 @@
+resources:
+  pipelines:
+    policy_pipeline:
+      name: policy-current-pipeline
+      serverless: true
+      continuous: false
+      catalog: ${var.catalog}
+      schema: ${var.schema}
+      libraries:
+        - glob:
+            include: ../pipeline/transformations/**

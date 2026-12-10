@@ -1,0 +1,21 @@
+bundle:
+  name: cdu-seguros
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Catalogo de destino
+    default: workspace
+  schema:
+    description: Esquema de destino
+    default: default
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-ac70e1ab-f1fb.cloud.databricks.com
+      profile: DEFAULT
