@@ -4,7 +4,7 @@ Pipeline de streaming que mantiene el **estado contractual actual** de cada pól
 
 ```
 producer.py ──Avro──► Kafka (Aiven) ──► Bronze ──► policy_events_parsed ──► AUTO CDC ──► policy_current
-     │                    ▲                │                                  (sequence_by = policy_version)
+     │                    ▲                │                                  (sequence_by = policy_version, offset)
      └──► Karapace ◄──────┴── schema_id ───┴──► policy_events_quarantine
 ```
 
