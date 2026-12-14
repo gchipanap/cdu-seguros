@@ -259,6 +259,8 @@ Empieza con el **tópico y las tablas vacías**. Un solo run por paso y captura 
 py queries/verificar_kafka.py     # debe decir: offsets: 0 a 0 -> 0 mensajes
 ```
 
+ [`docs/inicio.png`](docs/inicio.png) 
+
 ```sql
 SELECT COUNT(*) FROM bronze_policy_events;      -- 0
 SELECT COUNT(*) FROM policy_events_parsed;      -- 0
