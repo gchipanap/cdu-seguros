@@ -322,4 +322,4 @@ Agrega aquí las capturas de cada paso:
 
 ## 7. Consultas de comprobación
 
-Están en [`queries/validaciones.sql`](queries/validaciones.sql). Se ejecutan después de cada paso.
+Están en [`queries/queries.sql`](queries/queries.sql). Se ejecutan después de cada paso.
