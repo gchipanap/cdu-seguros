@@ -1,5 +1,5 @@
 from pyspark import pipelines as dp
-from pyspark.sql import functions as F
+from pyspark.sql.functions import col, lit
 from pyspark.sql.avro.functions import from_avro
 
 SCOPE = "kafka"
@@ -12,25 +12,49 @@ SR_OPTIONS = {
     "mode": "PERMISSIVE",
 }
 
+valid_policy = {"valid_policy_id": "policy_id IS NOT NULL",
+                "valid_version": "policy_version IS NOT NULL AND policy_version > 0"}
+
+valid_event = {"valid_anual_premium": "annual_premium_cents >= 0", 
+                "valid_policy_status": "policy_status IN ('ACTIVE','CANCELLED')"}
+
 @dp.view(name="policy_events_decoded")
 def policy_events_decoded():
     return (
         spark.readStream.table("bronze_policy_events")
         .withColumn(
-            "p",
+            "policy_value",
             from_avro(
-                data=F.col("value"),
+                data=col("value"),
                 options=SR_OPTIONS,
                 subject="insurance.policy.events-value",
                 schemaRegistryAddress=SR_URL,
             ),
         )
-        .select("topic", "partition", "offset", "schema_id", "value", "p")
+        .select("topic", "partition", "offset", "schema_id", "key", "policy_value")
     )
-
-@dp.view(name="policy_events_parsed")
+@dp.table(
+    name="policy_events_parsed",
+    comment="Eventos válidos, aplanados, con prima en soles.",
+)
+@dp.expect_all_or_fail(valid_policy)
+@dp.expect_all_or_drop(valid_event)
 def policy_events_parsed():
-    return spark.readStream.table("policy_events_decoded").where("p IS NOT NULL").select("p.*")
+    return (
+        spark.readStream.table("policy_events_decoded")
+        .where("policy_value IS NOT NULL")
+        .select(
+            "topic", "partition", "offset",
+            col("policy_value.event_id").alias("event_id"),
+            col("policy_value.policy_id").alias("policy_id"),
+            col("policy_value.product_code").alias("product_code"),
+            col("policy_value.policy_status").alias("policy_status"),
+            col("policy_value.event_type").alias("event_type"),
+            col("policy_value.policy_version").alias("policy_version"),
+            col("policy_value.event_time").alias("event_time"),
+            (col("policy_value.annual_premium_cents").cast("decimal(18,0)") / lit(100)).cast("decimal(12,2)").alias("annual_premium"),
+        )
+    )
 
 @dp.table(
     name="policy_events_quarantine",
@@ -39,13 +63,13 @@ def policy_events_parsed():
 def policy_events_quarantine():
     return (
         spark.readStream.table("policy_events_decoded")
-        .where("p IS NULL")
-        .select("topic", "partition", "offset", "schema_id", "value")
+        .where("policy_value IS NULL")
+        .select("topic", "partition", "offset", "schema_id", "key", "value")
     )
 
 dp.create_streaming_table(
     name="policy_current",
-    comment="Estado contractual vigente: una fila por póliza, incluidas las canceladas.",
+    comment="Estado contractual vigente: una fila por poliza",
 )
 
 dp.create_auto_cdc_flow(

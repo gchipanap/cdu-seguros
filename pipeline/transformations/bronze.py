@@ -1,5 +1,5 @@
 from pyspark import pipelines as dp
-from pyspark.sql import functions as F
+from pyspark.sql.functions import  col, conv, hex, current_timestamp, expr
 
 TOPIC = "insurance.policy.events"
 SCOPE = "kafka"
@@ -12,7 +12,7 @@ def _ca_pem():
 
 @dp.table(
     name="bronze_policy_events",
-    comment="Mensajes Kafka crudos (value en binario Avro). Append-only.",
+    comment="Mensajes Kafka raw (value en binario Avro). Append-only.",
     table_properties={"pipelines.reset.allowed": "false"},
 )
 def bronze_policy_events():
@@ -32,13 +32,13 @@ def bronze_policy_events():
         .option("kafka.ssl.truststore.certificates", _ca_pem())
         .load()
         .select(
-            "topic", "partition", "offset", "timestamp",
-            F.col("key").cast("string").alias("key"),
+            "topic", 
+            "partition", 
+            "offset", 
+            col("key").cast("string").alias("key"),
             "value",
+            conv(hex(expr("substring(value, 2, 4)")), 16, 10).cast("long").alias("schema_id"),
+            "timestamp",
+            current_timestamp().alias("ingested_at")
         )
-        .withColumn(
-            "schema_id",
-            F.conv(F.hex(F.expr("substring(value, 2, 4)")), 16, 10).cast("long"),
-        )
-        .withColumn("ingested_at", F.current_timestamp())
     )
