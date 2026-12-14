@@ -309,8 +309,6 @@ Resultado final en `policy_current`:
 
 ### 6.3 Evidencias
 
-Agrega aquí las capturas de cada paso:
-
 | Paso | Envio | Resultados | Grafo del update |
 |---|---|---|---|
 | 1 | `docs/tanda1.png` | `docs/resultado1.png` | `docs/pipeline_envio1.png` |
