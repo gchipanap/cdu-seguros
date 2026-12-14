@@ -24,10 +24,10 @@ producer.py ──Avro──► Kafka (Aiven) ──► Bronze ──► policy_
 ├── schemas/          
 │   ├── policy_event.avsc              # Esquema Avro del evento
 │   └── user_view.sql                  # Vista de consulta para la asesora (opcional)
-├── queries/
+├── scripts/
 │   ├── queries.py                     # Consultas de comprobación
+│   ├── setup_secrets.ps1              # Creación del secret scope (setear valores propios)
 │   └── verificar_kafka.py             # Conteo de offsets directamente en Kafka
-├── scripts/setup_secrets.ps1          # Creación del secret scope (setear valores propios)
 ├── certs/                             # Aquí va ca.pem
 └── README.md
 ```
@@ -200,7 +200,7 @@ dp.create_auto_cdc_flow(
     target="policy_current",
     source="policy_events_parsed",
     keys=["policy_id"],
-    sequence_by="policy_version",
+    sequence_by=struct("policy_version", "offset"),
     stored_as_scd_type=1,
     column_list=["policy_id", "product_code", "policy_status",
                  "annual_premium", "policy_version", "event_id", "event_time"],
@@ -213,7 +213,6 @@ dp.create_auto_cdc_flow(
 |---|---|---|
 | `policy_id IS NOT NULL` | `expect_or_fail` | Es la clave del upsert |
 | `policy_version IS NOT NULL AND policy_version > 0` | `expect_or_fail` | Es el `sequence_by`; el contrato exige un entero positivo |
-| `policy_status` dentro de los valores del contrato | `expect_or_drop` | Solo se admiten 2 estados para una poliza |
 | `annual_premium >= 0` | `expect_or_drop` | Una prima negativa es un error de origen |
 
 `fail` para lo que corrompería el estado
@@ -237,9 +236,8 @@ La póliza cancelada reapareció activa porque el sistema aplicó el último men
 ### Cómo se maneja
 
 - **Criterio de orden: `policy_version`**, no el orden de llegada, no el offset y no `event_time`. En POL-202 la cancelación y la rehabilitación comparten `event_time`, así que no desempata.
-- **Eventos tardíos:** AUTO CDC con `sequence_by="policy_version"` ignora un evento con versión menor que la ya aplicada. E101-B (v2) llegando después de E101-C (v3) no modifica nada.
+- **Eventos tardíos:** AUTO CDC con `sequence_by=struct("policy_version", "offset")` ignora un evento con versión menor que la ya aplicada. E101-B (v2) llegando después de E101-C (v3) no modifica nada. Además, en caso se envien 2 mensajes con el mismo nro de version para una póliza, se considera el offset para distinguir la "version válidad"
 - **Reenvíos:** un mensaje con la misma versión y el mismo contenido (E101-C) deja la fila igual. Bronze sí lo conserva, lo que da trazabilidad: 10 mensajes, 6 eventos distintos.
-- **Dentro de un mismo lote:** si llegan varias versiones de la misma póliza juntas, gana la mayor, sin importar el orden.
 - **Reinicios:** el checkpoint gestionado por el pipeline guarda el progreso de Kafka. Un nuevo update sin mensajes nuevos retoma desde el último offset y escribe 0 registros.
 - **Reprocesos:** `--full-refresh policy_current` vacía solo Silver, reinicia su checkpoint y la reconstruye leyendo todo Bronze. Bronze y Kafka no se tocan, y el resultado es idéntico.
 - **Mensajes inválidos:** si no se pueden decodificar, van a cuarentena; si violan reglas de negocio, `expect_or_drop` los descarta y quedan contados en las métricas del pipeline.
@@ -257,8 +255,7 @@ Empieza con el **tópico y las tablas vacías**. Un solo run por paso y captura 
 
 ### 6.0 Verificación previa
 
-```powershell
-. .\set_env.ps1
+```
 py queries/verificar_kafka.py     # debe decir: offsets: 0 a 0 -> 0 mensajes
 ```
 
