@@ -1,0 +1,10 @@
+resources:
+  jobs:
+    setup_views:
+      name: setup-views
+      tasks:
+        - task_key: create_view
+          sql_task:
+            warehouse_id: 29efa50eb00e6088
+            file:
+              path: ../schemas/user_view.sql

@@ -1,5 +1,5 @@
 from pyspark import pipelines as dp
-from pyspark.sql.functions import col, lit
+from pyspark.sql.functions import col, lit, struct, when, coalesce, expr, filter, array
 from pyspark.sql.avro.functions import from_avro
 
 SCOPE = "kafka"
@@ -15,8 +15,7 @@ SR_OPTIONS = {
 valid_policy = {"valid_policy_id": "policy_id IS NOT NULL",
                 "valid_version": "policy_version IS NOT NULL AND policy_version > 0"}
 
-valid_event = {"valid_anual_premium": "annual_premium_cents >= 0", 
-                "valid_policy_status": "policy_status IN ('ACTIVE','CANCELLED')"}
+valid_event = {"valid_anual_premium": "annual_premium  >= 0"}
 
 @dp.view(name="policy_events_decoded")
 def policy_events_decoded():
@@ -31,8 +30,9 @@ def policy_events_decoded():
                 schemaRegistryAddress=SR_URL,
             ),
         )
-        .select("topic", "partition", "offset", "schema_id", "key", "policy_value")
+        .select("topic", "partition", "offset", "schema_id", "key","value", "policy_value")
     )
+
 @dp.table(
     name="policy_events_parsed",
     comment="Eventos válidos, aplanados, con prima en soles.",
@@ -76,6 +76,15 @@ dp.create_auto_cdc_flow(
     target="policy_current",
     source="policy_events_parsed",
     keys=["policy_id"],
-    sequence_by="policy_version",
+    sequence_by=struct("policy_version", "offset"),
     stored_as_scd_type=1,
+    column_list=[
+        "policy_id",
+        "product_code",
+        "policy_status",
+        "annual_premium",
+        "policy_version",
+        "event_id",
+        "event_time",
+    ],
 )

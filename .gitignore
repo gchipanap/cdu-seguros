@@ -1,5 +1,6 @@
 .venv/
 certs/
 __pycache__/
-producer/set_env_produce.ps1
+producer/set_env_producer_local.ps1
+scripts/setup_secrets_local.ps1
 .databricks/
