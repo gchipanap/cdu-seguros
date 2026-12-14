@@ -316,8 +316,16 @@ Resultado final en `policy_current`:
 | 3 | `docs/tandareinicio.png` | `docs/resultado3.png` | `docs/pipeline_envio3.png` (0 registros) |
 | 4 | `docs/tandareenvio.png` | `docs/resultado4.png` | `docs/pipeline_envio4.png` |
 
+| Paso | Envio | Resultados | Grafo del update |
+|---|---|---|---|
+| 1 |  [`docs/tanda1.png`](docs/tanda1.png) | [`docs/resultado1.png`](docs/resultado1.png) |  [`docs/pipeline_envio1.png`](docs/pipeline_envio1.png) |
+| 2 |  [`docs/tanda2.png`](docs/tanda2.png) | [`docs/resultado2.png`](docs/resultado2.png) |  [`docs/pipeline_envio2.png`](docs/pipeline_envio2.png) |
+| 3 |  [`docs/tandareinicio.png`](docs/tandareinicio.png) | [`docs/resultado3.png`](docs/resultado3.png) |  [`docs/pipeline_envio3.png`](docs/pipeline_envio3.png) (0 registros) |
+| 4 |  [`docs/tandareenvio.png`](docs/tandareenvio.png) | [`docs/resultado3.png`](docs/resultado3.png) |  [`docs/pipeline_envio4.png`](docs/pipeline_envio4.png) |
+
+
 ---
 
 ## 7. Consultas de comprobación
 
-Están en [`queries/queries.sql`](queries/queries.sql). Se ejecutan después de cada paso.
+Están en [`scripts/queries.sql`](scripts/queries.sql). Se ejecutan después de cada paso.
